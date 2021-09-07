@@ -1,5 +1,6 @@
 #include "preprocessing/preprocessing.h"
 
+
 void printEnv(std::string filename, std::vector<std::vector<std::vector<int> > > env, int scale)
 {
     std::ofstream outfile(filename.c_str());
@@ -660,12 +661,17 @@ int main(int argc, char **argv){
     
 
     ROS_INFO("Preprocessing done");
-    std_msgs::Bool b;
-    b.data=true;
-    ros::Rate r(0.1);
-    while(ros::ok()){
-        pub.publish(b);
-        r.sleep();
+    // std_msgs::Bool b;
+    // b.data=true;
+    // ros::Rate r(0.1);
+    // while(ros::ok()){
+    //     pub.publish(b);
+    //     r.sleep();
+    // }
+    if(ros::ok())
+    {
+        ros::shutdown();
     }
+    
     
 }

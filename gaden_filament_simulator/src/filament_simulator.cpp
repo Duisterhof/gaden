@@ -63,6 +63,7 @@ CFilamentSimulator::CFilamentSimulator()
 
 	//Init variables
 	//-----------------
+	
     sim_time = 0.0;                         //Start at time = 0(sec)
     sim_time_last_wind = -2*windTime_step;  //Force to load wind-data on startup
     current_wind_snapshot = 0;              //Start with wind_iter= 0;
@@ -108,10 +109,10 @@ CFilamentSimulator::CFilamentSimulator()
 	// SpecificGravity(Air) = 1 (as reference)
 	// Specific gravity is the ratio of the density of a substance to the density of a reference substance; equivalently,
 	// it is the ratio of the mass of a substance to the mass of a reference substance for the same given volume.
-	SpecificGravity[0] = 1.0378;	  //ethanol   (heavier than air)
-    SpecificGravity[1] = 0.5537;	  //methane   (lighter than air)
-	SpecificGravity[2] = 0.0696;	  //hydrogen  (lighter than air)
-	SpecificGravity[6] = 1.4529;	  //acetone   (heavier than air)
+	SpecificGravity[0] = 1.5905;	  //ethanol   (heavier than air) -- was 1.0378
+    SpecificGravity[1] = 0.5537;	  //methane   (lighter than air) -- V
+	SpecificGravity[2] = 0.0696;	  //hydrogen  (lighter than air) -- V
+	SpecificGravity[6] = 2.0052;	  //acetone   (heavier than air) -- was 1.4529
 
 	//To be updated
 	SpecificGravity[3] = 58.124;	 //propanol   //gases heavier then air
@@ -120,6 +121,7 @@ CFilamentSimulator::CFilamentSimulator()
 	SpecificGravity[7] = 20.179;	 //neon	   //gases lighter than air
 	SpecificGravity[8] = 4.002602;   //helium
 	SpecificGravity[9] = 26.966;	 //hot_air
+	SpecificGravity[10] = 2.07494; 	     // isopropyl alcohol, 2-propanol, IPA
 
 
 	//Init visualization
@@ -214,8 +216,7 @@ void CFilamentSimulator::loadNodeParameters()
     private_nh.param<bool>("allow_looping", allow_looping, false);
     private_nh.param<int>("loop_from_step", loop_from_step, 1);
     private_nh.param<int>("loop_to_step", loop_to_step, 100);
-
-
+	private_nh.param<double>("filament_timeout", filament_timeout, 120);
 
 	//ENVIRONMENT
 	//-----------
@@ -805,7 +806,15 @@ void CFilamentSimulator::update_filaments_location()
 	{
 		if (filaments[i].valid)
 		{
-			update_filament_location(i);
+			if ((filaments[i].birth_time - sim_time) > filament_timeout )
+			{
+				filaments[i].deactivate_filament();
+			}
+			else
+			{
+				update_filament_location(i);
+			}
+			
 		}
 	}
 }
@@ -882,8 +891,8 @@ double CFilamentSimulator::random_number(double min_val, double max_val)
 void CFilamentSimulator::save_state_to_file()
 {
     //Configure file name for saving the current snapshot
-    std::string out_filename = boost::str( boost::format("%s/FilamentSimulation_gasType_%i_sourcePosition_%.2f_%.2f_%.2f_iteration_%i") % results_location % gasType % gas_source_pos_x % gas_source_pos_y % gas_source_pos_z % last_saved_step);
-	
+    // std::string out_filename = boost::str( boost::format("%s/FilamentSimulation_gasType_%i_sourcePosition_%.2f_%.2f_%.2f_iteration_%i") % results_location % gasType % gas_source_pos_x % gas_source_pos_y % gas_source_pos_z % last_saved_step);
+	std::string out_filename = boost::str( boost::format("%s/iteration_%i") % results_location % last_saved_step);
     int count=0;
 	
 	//We don't write directly to the file because we want to compress it,
@@ -929,27 +938,27 @@ void CFilamentSimulator::save_state_to_file()
 	
 	// Save to file the Gas concentration and wind vectors of every cell of the environment.
 	//-------------------------------------------------------------------------------------
+	int z = z_height;
 	for (int x = 0; x < env_cells_x; x++)
 	{
 		for (int y = 0; y < env_cells_y; y++)
 		{
-			for (int z = 0; z < env_cells_z; z++)
-			{
-				if(!(C[x][y][z]==0&& U[x][y][z]==0&& V[x][y][z]==0&& W[x][y][z]==0))
-				{
+				// if(!(C[x][y][z]==0&& U[x][y][z]==0&& V[x][y][z]==0&& W[x][y][z]==0))
+				// {
 					//Save to file! -> "Cell_x Cell_y Cell_z, Gas_conc U V W"
-                    count += sprintf(&charArray[count], "%i %i %i %i %i %i %i\n",x, y, z,  (int)(1000* C[x][y][z]),  (int)(1000* U[x][y][z]),  (int)(1000* V[x][y][z]),  (int)(1000* W[x][y][z]));
-				}
-			}
+				count += sprintf(&charArray[count], "%i %i %i %i %i %i %i\n",x, y, z,  (int)(1000* C[x][y][z]),  (int)(1000* U[x][y][z]),  (int)(1000* V[x][y][z]),  (int)(1000* W[x][y][z]));
+				// }
 		}
 	}
-	std::string txt_out_filename = boost::str( boost::format("%s/data_%i.txt") % results_location % last_saved_step);
+	// for txt saving
+	std::string txt_out_filename = boost::str( boost::format("%s/iteration_%i.txt") % results_location % last_saved_step);
 	std::ofstream ofs(txt_out_filename);
 	for (int i = 0; i < count; i++)
 	{
 		ofs << charArray[i] ;
 	}
-	//now we do have to create a stream, but we pass all the information to it in one step, so we avoid the performance issues
+	
+	// now we do have to create a stream, but we pass all the information to it in one step, so we avoid the performance issues
 	boost::iostreams::filtering_streambuf<boost::iostreams::input> inbuf;
 	std::stringstream ist;
 	inbuf.push(boost::iostreams::zlib_compressor());
@@ -958,6 +967,7 @@ void CFilamentSimulator::save_state_to_file()
 
 	std::ofstream fi(out_filename);
 	boost::iostreams::copy(inbuf,fi);
+
 	last_saved_step++;
 	delete[] charArray;
 }
@@ -981,7 +991,7 @@ int main(int argc, char **argv)
 	//--------------
 	// LOOP
 	//--------------	
-    ros::Rate r(100);
+    ros::Rate r(1000);
 	while (ros::ok() && (sim.current_simulation_step<sim.numSteps) )
 	{
 		//ROS_INFO("[filament] Simulating step %i (sim_time = %.2f)", sim.current_simulation_step, sim.sim_time);
@@ -1013,7 +1023,7 @@ int main(int argc, char **argv)
 		sim.update_gas_concentration_from_filaments();
 
 		//3. Publish markers for RVIZ
-		sim.publish_markers();
+		// sim.publish_markers();
 
 		//4. Update filament locations
 		sim.update_filaments_location();
@@ -1029,7 +1039,10 @@ int main(int argc, char **argv)
 		sim.sim_time = sim.sim_time + sim.time_step;	//sec
 		sim.current_simulation_step++;
 
-		r.sleep();
-		ros::spinOnce();
+		// r.sleep();
+		// ros::spinOnce();
+
 	}
+	ros::shutdown();
+	
 }

@@ -49,6 +49,7 @@ public:
     int         current_simulation_step;
     double      sim_time;
     int         last_saved_step;
+    int z_height = 0; //height which is exported, i.e. z_height=0 means ground level
     
     //Parameters
     bool        verbose;
@@ -77,6 +78,7 @@ public:
     bool        allow_looping;
     int         loop_from_step;
     int         loop_to_step;
+    double      filament_timeout;
 
     //Enviroment
     std::string occupancy3D_data;       //Location of the 3D Occupancy GridMap of the environment
@@ -129,7 +131,7 @@ protected:
     bool wind_notified;    
 
     // SpecificGravity [dimensionless] with respect AIR
-    double SpecificGravity[10];
+    double SpecificGravity[11];
 
     //Fluid Dynamics
     double filament_initial_vol;
